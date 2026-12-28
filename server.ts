@@ -353,6 +353,22 @@ app.post('/api/credentials/encrypt', requireVerifiedAuth, async (req: AuthedRequ
       res.status(403).json({ error: 'FORBIDDEN' });
       return;
     }
+    const category = orderDoc.fields.category?.stringValue || '';
+    const status = orderDoc.fields.status?.stringValue || '';
+    const credentialsDeleted = orderDoc.fields.credentialsDeleted?.booleanValue === true;
+    if (category !== 'services') {
+      res.status(400).json({ error: 'CREDENTIALS_NOT_ALLOWED' });
+      return;
+    }
+    if (
+      credentialsDeleted ||
+      status === 'completed' ||
+      status === 'cancelled' ||
+      status === 'rejected'
+    ) {
+      res.status(409).json({ error: 'ORDER_CLOSED' });
+      return;
+    }
 
     const { ciphertext, iv, authTag } = encryptSecret(robloxPassword);
     const commitRes = await firestoreCreateWithCommit(
@@ -551,9 +567,25 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(process.cwd(), 'dist');
-    app.use(express.static(distDir));
+    const indexHtml = path.join(distDir, 'index.html');
+    if (!fs.existsSync(indexHtml)) {
+      throw new Error('dist/index.html not found. Run "npm run build" before "npm start".');
+    }
+    app.use(
+      express.static(distDir, {
+        setHeaders: (res, filePath) => {
+          if (filePath.endsWith('.html')) {
+            res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+          }
+        },
+      })
+    );
+    app.all('/api/*', (_req, res) => {
+      res.status(404).json({ error: 'NOT_FOUND' });
+    });
     app.get('*', (_req, res) => {
-      res.sendFile(path.join(distDir, 'index.html'));
+      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+      res.sendFile(indexHtml);
     });
   }
 

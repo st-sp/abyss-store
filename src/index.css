@@ -1,0 +1,132 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-ar: 'Tajawal', sans-serif;
+    --font-en: 'Poppins', sans-serif;
+    --abyss-navy: #0A1F5C;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    font-family: var(--font-ar);
+    min-height: 100%;
+    background-color: #FFFFFF;
+    color: #0A1533;
+  }
+
+  html[lang="en"] {
+    font-family: var(--font-en);
+  }
+
+  html.dark {
+    background-color: #000000;
+    color: #F4F7FC;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    overflow-x: clip;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    background-color: #FFFFFF;
+    background-image: linear-gradient(
+      180deg,
+      #0A1F5C 0%,
+      #142F7A 18%,
+      #3B60A8 34%,
+      #B9CBEB 56%,
+      #ECF2FB 78%,
+      #FFFFFF 100%
+    );
+    background-repeat: no-repeat;
+    background-size: 100% 100%;
+    color: #0A1533;
+  }
+
+  html.dark body {
+    background-color: #000000;
+    background-image: linear-gradient(
+      180deg,
+      #0A1F5C 0%,
+      #06143D 35%,
+      #020612 72%,
+      #000000 100%
+    );
+    background-repeat: no-repeat;
+    background-size: 100% 100%;
+    color: #F4F7FC;
+  }
+}
+
+/* Subtle deep-sea motion (compositor-only, reduced-motion safe) */
+@keyframes abyss-float {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes abyss-rise {
+  0% {
+    transform: translateY(0) scale(1);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.45;
+  }
+  80% {
+    opacity: 0.25;
+  }
+  100% {
+    transform: translateY(-160px) scale(0.7);
+    opacity: 0;
+  }
+}
+
+@keyframes abyss-caustic {
+  0%, 100% {
+    opacity: 0.3;
+    transform: translateX(-2%);
+  }
+  50% {
+    opacity: 0.55;
+    transform: translateX(2%);
+  }
+}
+
+.animate-abyss-float {
+  animation: abyss-float 5.5s ease-in-out infinite;
+}
+
+.animate-abyss-rise {
+  animation: abyss-rise 9s linear infinite;
+}
+
+.animate-abyss-caustic {
+  animation: abyss-caustic 8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-abyss-float,
+  .animate-abyss-rise,
+  .animate-abyss-caustic {
+    animation: none !important;
+  }
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+/* Clean horizontal scrollbar hiding for mobile carousels */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}

@@ -241,7 +241,7 @@ service cloud.firestore {
           'itemId', 'category', 'titleAr', 'titleEn', 'shortAr', 'shortEn',
           'detailsAr', 'detailsEn', 'deliveryAr', 'deliveryEn',
           'deliveryMethodAr', 'deliveryMethodEn', 'requiredFruitCount',
-          'requirementsAr', 'requirementsEn', 'raidTypes', 'raidFruitRules',
+          'requirementsAr', 'requirementsEn', 'raidTypes', 'raidFruitRules', 'raceOptions',
           'requiresCredentials', 'acceptedFruitKeys', 'requiredFruitKeys',
           'visible', 'updatedBy', 'updatedAt'
         ])
@@ -262,6 +262,7 @@ service cloud.firestore {
         && (!('requirementsEn' in data) || (data.requirementsEn is list && data.requirementsEn.size() <= 20))
         && (!('raidTypes' in data) || (data.raidTypes is list && data.raidTypes.size() <= 40))
         && (!('raidFruitRules' in data) || (data.raidFruitRules is list && data.raidFruitRules.size() <= 30))
+        && (!('raceOptions' in data) || (data.raceOptions is list && data.raceOptions.size() <= 4))
         && data.requiresCredentials is bool
         && (!('acceptedFruitKeys' in data) || (data.acceptedFruitKeys is list && data.acceptedFruitKeys.size() <= 120))
         && (!('requiredFruitKeys' in data) || (data.requiredFruitKeys is list && data.requiredFruitKeys.size() <= 60))

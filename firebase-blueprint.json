@@ -80,6 +80,7 @@
         "detailsEn": { "type": "string", "minLength": 0, "maxLength": 600 },
         "deliveryAr": { "type": "string", "minLength": 0, "maxLength": 60 },
         "deliveryEn": { "type": "string", "minLength": 0, "maxLength": 60 },
+        "raceOptions": { "type": "array", "description": "Bounded list (max 4) of per-tier race options (get, v2, v3, v4) with enabled flag, requirements, duration, and payment fruits." },
         "requiresCredentials": { "type": "boolean" },
         "visible": { "type": "boolean" },
         "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
