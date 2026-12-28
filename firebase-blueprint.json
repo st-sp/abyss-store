@@ -1,0 +1,260 @@
+{
+  "entities": {
+    "Role": {
+      "title": "User Role Assignment",
+      "description": "Owner-managed RBAC role document assigning manager, executor, customer, or owner-created custom role IDs. Never self-assignable or demotable for owners.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "role": { "type": "string", "minLength": 2, "maxLength": 32, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedByEmail": { "type": "string", "minLength": 0, "maxLength": 160 },
+        "lastAuditLogId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "role", "updatedBy", "lastAuditLogId", "updatedAt"]
+    },
+    "RoleDefinition": {
+      "title": "Custom Role Definition",
+      "description": "Owner-defined custom role with granular non-owner dashboard permissions.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 2, "maxLength": 32, "pattern": "^[a-z][a-z0-9_]{1,31}$" },
+        "nameAr": { "type": "string", "minLength": 1, "maxLength": 50 },
+        "nameEn": { "type": "string", "minLength": 1, "maxLength": 50 },
+        "description": { "type": "string", "minLength": 0, "maxLength": 160 },
+        "permissions": { "type": "object" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "nameAr", "nameEn", "description", "permissions", "createdBy", "updatedBy", "createdAt", "updatedAt"]
+    },
+    "RoleAuditLog": {
+      "title": "Role Change Audit Log",
+      "description": "Immutable append-only record tracking who changed a user's role, from/to values, optional reason, and timestamp.",
+      "type": "object",
+      "properties": {
+        "targetUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "targetEmail": { "type": "string", "minLength": 0, "maxLength": 160 },
+        "previousRole": { "type": "string", "minLength": 1, "maxLength": 40, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "newRole": { "type": "string", "minLength": 1, "maxLength": 40, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reason": { "type": "string", "minLength": 0, "maxLength": 200 },
+        "changedByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "changedByName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "changedByEmail": { "type": "string", "minLength": 0, "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["targetUid", "targetName", "targetEmail", "previousRole", "newRole", "reason", "changedByUid", "changedByName", "changedByEmail", "createdAt"]
+    },
+    "CategorySetting": {
+      "title": "Category Setting",
+      "description": "Store category display titles, descriptions, and visibility flag.",
+      "type": "object",
+      "properties": {
+        "categoryId": { "type": "string", "enum": ["services", "perm_fruits", "skins"] },
+        "titleAr": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "titleEn": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "descAr": { "type": "string", "minLength": 0, "maxLength": 240 },
+        "descEn": { "type": "string", "minLength": 0, "maxLength": 240 },
+        "visible": { "type": "boolean" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["categoryId", "titleAr", "titleEn", "descAr", "descEn", "visible", "updatedBy", "updatedAt"]
+    },
+    "CatalogOverride": {
+      "title": "Catalog Item Override",
+      "description": "Admin/manager custom or edited catalog item and visibility flag.",
+      "type": "object",
+      "properties": {
+        "itemId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "category": { "type": "string", "enum": ["services", "perm_fruits", "skins"] },
+        "titleAr": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "titleEn": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "shortAr": { "type": "string", "minLength": 0, "maxLength": 200 },
+        "shortEn": { "type": "string", "minLength": 0, "maxLength": 200 },
+        "detailsAr": { "type": "string", "minLength": 0, "maxLength": 600 },
+        "detailsEn": { "type": "string", "minLength": 0, "maxLength": 600 },
+        "deliveryAr": { "type": "string", "minLength": 0, "maxLength": 60 },
+        "deliveryEn": { "type": "string", "minLength": 0, "maxLength": 60 },
+        "requiresCredentials": { "type": "boolean" },
+        "visible": { "type": "boolean" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "itemId", "category", "titleAr", "titleEn", "shortAr", "shortEn",
+        "detailsAr", "detailsEn", "deliveryAr", "deliveryEn",
+        "requiresCredentials", "visible", "updatedBy", "updatedAt"
+      ]
+    },
+    "FruitSetting": {
+      "title": "Fruit Tradability Setting",
+      "description": "Controls whether a regular, perm, mutated fruit or skin is tradable inside the Fruit Offer Picker.",
+      "type": "object",
+      "properties": {
+        "fruitKey": { "type": "string", "minLength": 1, "maxLength": 100, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "type": { "type": "string", "enum": ["normal", "perm", "mutated", "skin"] },
+        "tradable": { "type": "boolean" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["fruitKey", "name", "type", "tradable", "updatedBy", "updatedAt"]
+    },
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Private customer profile storing preferred store language and Roblox username.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "email": { "type": "string", "format": "email", "minLength": 3, "maxLength": 160 },
+        "robloxUsername": { "type": "string", "minLength": 0, "maxLength": 40, "pattern": "^[a-zA-Z0-9_]*$" },
+        "preferredLang": { "type": "string", "enum": ["ar", "en"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "robloxUsername", "preferredLang", "createdAt", "updatedAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Blox Fruits order paid with fruit offers, supporting counter-offers, assigned executor, and encrypted credential tracking.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "robloxUsername": { "type": "string", "minLength": 3, "maxLength": 32, "pattern": "^[a-zA-Z0-9_]+$" },
+        "contactHandle": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "itemId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "itemTitleAr": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "itemTitleEn": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "category": { "type": "string", "enum": ["services", "perm_fruits", "skins"] },
+        "offerItems": { "type": "array" },
+        "offerTotalUnits": { "type": "number" },
+        "counterOfferItems": { "type": "array" },
+        "counterOfferNote": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "assignedExecutorUid": { "type": "string", "minLength": 0, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]*$" },
+        "hasCredentials": { "type": "boolean" },
+        "credentialsDeleted": { "type": "boolean" },
+        "consentAccepted": { "type": "boolean" },
+        "notes": { "type": "string", "minLength": 0, "maxLength": 400 },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "counter_offer", "accepted", "in_progress", "completed", "rejected", "cancelled"]
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "customerName", "robloxUsername", "contactHandle", "itemId",
+        "itemTitleAr", "itemTitleEn", "category", "offerItems", "offerTotalUnits",
+        "counterOfferItems", "counterOfferNote", "assignedExecutorUid",
+        "hasCredentials", "credentialsDeleted", "consentAccepted", "notes",
+        "status", "createdAt", "updatedAt"
+      ]
+    },
+    "EncryptedCredentials": {
+      "title": "Encrypted Roblox Credentials",
+      "description": "Isolated encrypted payload for service orders only; readable solely by assigned executor or verified admin, deleted after completion.",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "robloxUsername": { "type": "string", "minLength": 3, "maxLength": 32, "pattern": "^[a-zA-Z0-9_]+$" },
+        "algorithm": { "type": "string", "enum": ["RSA-OAEP-2048+AES-256-GCM"] },
+        "ciphertext": { "type": "string", "minLength": 16, "maxLength": 2048 },
+        "encryptedKey": { "type": "string", "minLength": 100, "maxLength": 2048 },
+        "iv": { "type": "string", "minLength": 12, "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orderId", "userId", "robloxUsername", "algorithm", "ciphertext", "encryptedKey", "iv", "createdAt"]
+    },
+    "OrderMessage": {
+      "title": "Order Chat Message",
+      "description": "Scoped chat message between customer and store/assigned executor inside an order.",
+      "type": "object",
+      "properties": {
+        "senderUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "senderRole": { "type": "string", "enum": ["customer", "store"] },
+        "text": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderUid", "senderName", "senderRole", "text", "createdAt"]
+    },
+    "ItemImage": {
+      "title": "Uploaded Item Image",
+      "description": "Admin/manager uploaded custom image for catalog items and fruits.",
+      "type": "object",
+      "properties": {
+        "itemId": { "type": "string", "minLength": 1, "maxLength": 100, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "dataUrl": { "type": "string", "minLength": 30, "maxLength": 750000 },
+        "uploadedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["itemId", "dataUrl", "uploadedBy", "updatedAt"]
+    },
+    "StoreKeys": {
+      "title": "Store Public Encryption Key",
+      "description": "Public RSA-OAEP JWK used by customers to encrypt service passwords client-side.",
+      "type": "object",
+      "properties": {
+        "publicKeyJwk": { "type": "string", "minLength": 20, "maxLength": 4096 },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["publicKeyJwk", "updatedBy", "updatedAt"]
+    },
+    "Review": {
+      "title": "Customer Review",
+      "description": "Authentic customer review linked to a verified signed-in user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "serviceTitle": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "orderId": { "type": "string", "minLength": 0, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]*$" },
+        "rating": { "type": "number" },
+        "comment": { "type": "string", "minLength": 5, "maxLength": 500 },
+        "verifiedPurchase": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "authorName", "serviceTitle", "orderId", "rating", "comment", "verifiedPurchase", "createdAt"]
+    },
+    "SupportMessage": {
+      "title": "Support Message",
+      "description": "Direct customer support inquiry submitted via the floating support drawer.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "contactHandle": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "subject": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "message": { "type": "string", "minLength": 5, "maxLength": 600 },
+        "status": { "type": "string", "enum": ["open", "resolved"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "authorName", "contactHandle", "subject", "message", "status", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/roles/{userId}": { "schema": { "$ref": "#/entities/Role" }, "description": "RBAC roles managed solely by the verified owner with atomic audit logging." },
+    "/roleDefinitions/{roleId}": { "schema": { "$ref": "#/entities/RoleDefinition" }, "description": "Owner-defined custom roles and granular permissions." },
+    "/roleAuditLogs/{logId}": { "schema": { "$ref": "#/entities/RoleAuditLog" }, "description": "Immutable append-only role change audit logs." },
+    "/config/storeKeys": { "schema": { "$ref": "#/entities/StoreKeys" }, "description": "Public RSA-OAEP encryption key published by the verified store admin." },
+    "/categorySettings/{categoryId}": { "schema": { "$ref": "#/entities/CategorySetting" }, "description": "Category titles, descriptions, and visibility." },
+    "/catalogOverrides/{itemId}": { "schema": { "$ref": "#/entities/CatalogOverride" }, "description": "Custom or edited catalog items and visibility." },
+    "/fruitSettings/{fruitKey}": { "schema": { "$ref": "#/entities/FruitSetting" }, "description": "Fruit and skin tradability toggles." },
+    "/itemImages/{itemId}": { "schema": { "$ref": "#/entities/ItemImage" }, "description": "Admin/manager uploaded custom images." },
+    "/users/{userId}": { "schema": { "$ref": "#/entities/UserProfile" }, "description": "Owner-only private user profile." },
+    "/orders/{orderId}": { "schema": { "$ref": "#/entities/Order" }, "description": "Customer orders paid with fruit offers." },
+    "/orders/{orderId}/credentials/{credId}": { "schema": { "$ref": "#/entities/EncryptedCredentials" }, "description": "Isolated encrypted Roblox credentials." },
+    "/orders/{orderId}/messages/{messageId}": { "schema": { "$ref": "#/entities/OrderMessage" }, "description": "Scoped real-time chat messages per order." },
+    "/reviews/{reviewId}": { "schema": { "$ref": "#/entities/Review" }, "description": "Publicly readable authentic customer reviews." },
+    "/supportMessages/{messageId}": { "schema": { "$ref": "#/entities/SupportMessage" }, "description": "Customer support inquiries." }
+  }
+}

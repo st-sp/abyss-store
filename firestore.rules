@@ -1,0 +1,802 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Shared hardened primitives
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'bloxfflorde@gmail.com'
+        || (
+          exists(/databases/$(database)/documents/roles/$(request.auth.uid))
+          && get(/databases/$(database)/documents/roles/$(request.auth.uid)).data.role == 'owner'
+        )
+      );
+    }
+
+    function isManager() {
+      return isVerifiedUser()
+        && exists(/databases/$(database)/documents/roles/$(request.auth.uid))
+        && get(/databases/$(database)/documents/roles/$(request.auth.uid)).data.role == 'manager';
+    }
+
+    function hasCustomPerm(perm) {
+      return isVerifiedUser()
+        && exists(/databases/$(database)/documents/roles/$(request.auth.uid))
+        && exists(/databases/$(database)/documents/roleDefinitions/$(get(/databases/$(database)/documents/roles/$(request.auth.uid)).data.role))
+        && perm in get(/databases/$(database)/documents/roleDefinitions/$(get(/databases/$(database)/documents/roles/$(request.auth.uid)).data.role)).data.permissions
+        && get(/databases/$(database)/documents/roleDefinitions/$(get(/databases/$(database)/documents/roles/$(request.auth.uid)).data.role)).data.permissions[perm] == true;
+    }
+
+    function canAccessDashboard() {
+      return isAdmin() || isManager() || isExecutor() || hasCustomPerm('accessDashboard');
+    }
+
+    function isExecutor() {
+      return isVerifiedUser()
+        && exists(/databases/$(database)/documents/roles/$(request.auth.uid))
+        && get(/databases/$(database)/documents/roles/$(request.auth.uid)).data.role == 'executor';
+    }
+
+    function canViewOrders() {
+      return isAdmin() || isManager() || hasCustomPerm('viewOrders');
+    }
+
+    function canAssignExecutors() {
+      return isAdmin() || hasCustomPerm('assignExecutors');
+    }
+
+    function canChangeOrderStatus() {
+      return isAdmin() || isManager() || hasCustomPerm('changeOrderStatus');
+    }
+
+    function canCancelOrder() {
+      return isAdmin() || hasCustomPerm('cancelOrder');
+    }
+
+    function canChatCustomers() {
+      return isAdmin() || isManager() || isExecutor() || hasCustomPerm('chatCustomers');
+    }
+
+    function canViewCredentials() {
+      return isAdmin() || hasCustomPerm('viewCredentials');
+    }
+
+    function canManageServices() {
+      return isAdmin() || isManager() || hasCustomPerm('manageServices');
+    }
+
+    function canManageFruits() {
+      return isAdmin() || isManager() || hasCustomPerm('manageFruits');
+    }
+
+    function canManageMedia() {
+      return isAdmin() || isManager() || hasCustomPerm('manageFruits');
+    }
+
+    function canManageUsers() {
+      return isAdmin() || hasCustomPerm('manageUsers');
+    }
+
+    function canViewAnalytics() {
+      return isAdmin() || isManager() || hasCustomPerm('viewAnalytics');
+    }
+
+    function canManageOrders() {
+      return isAdmin() || isManager() || hasCustomPerm('changeOrderStatus') || hasCustomPerm('cancelOrder') || hasCustomPerm('chatCustomers');
+    }
+
+    function isStaffOrdersViewer() {
+      return isAdmin() || isManager() || hasCustomPerm('viewOrders') || hasCustomPerm('assignExecutors') || hasCustomPerm('changeOrderStatus') || hasCustomPerm('cancelOrder') || hasCustomPerm('chatCustomers');
+    }
+
+    function isStaffCatalog() {
+      return isStaffOrdersViewer() || canAccessDashboard() || canManageServices() || canManageFruits() || canViewAnalytics();
+    }
+
+    function isProtectedOwnerUid(uid) {
+      return uid == request.auth.uid
+        || (
+          exists(/databases/$(database)/documents/users/$(uid))
+          && get(/databases/$(database)/documents/users/$(uid)).data.email == 'bloxfflorde@gmail.com'
+        );
+    }
+
+    function isValidAssignableRole(roleId) {
+      return roleId in ['customer', 'executor', 'manager']
+        || exists(/databases/$(database)/documents/roleDefinitions/$(roleId));
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // Validation blueprint: Role assignment (owner-only write — prevents self-assigned/owner demotion)
+    function isValidRoleDoc(data) {
+      return data.keys().hasAll(['uid', 'role', 'updatedBy', 'lastAuditLogId', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'role', 'updatedBy', 'updatedByEmail', 'lastAuditLogId', 'updatedAt'])
+        && data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 && data.uid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.role is string && data.role.size() >= 2 && data.role.size() <= 32 && data.role.matches('^[a-zA-Z0-9_\\-]+$')
+        && !(data.role in ['owner', 'admin'])
+        && data.updatedBy is string && data.updatedBy == request.auth.uid
+        && (!('updatedByEmail' in data) || (data.updatedByEmail is string && data.updatedByEmail.size() <= 160))
+        && data.lastAuditLogId is string && data.lastAuditLogId.size() >= 1 && data.lastAuditLogId.size() <= 128 && data.lastAuditLogId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation blueprint: Custom RoleDefinition permissions map (exact 11 checkboxes; never grants owner/role management)
+    function isValidRolePermissions(perms) {
+      return perms is map
+        && perms.keys().hasAll([
+          'viewOrders', 'assignExecutors', 'changeOrderStatus', 'cancelOrder',
+          'chatCustomers', 'viewCredentials', 'manageServices', 'manageFruits',
+          'manageUsers', 'viewAnalytics', 'accessDashboard'
+        ])
+        && perms.keys().hasOnly([
+          'viewOrders', 'assignExecutors', 'changeOrderStatus', 'cancelOrder',
+          'chatCustomers', 'viewCredentials', 'manageServices', 'manageFruits',
+          'manageUsers', 'viewAnalytics', 'accessDashboard'
+        ])
+        && perms.viewOrders is bool
+        && perms.assignExecutors is bool
+        && perms.changeOrderStatus is bool
+        && perms.cancelOrder is bool
+        && perms.chatCustomers is bool
+        && perms.viewCredentials is bool
+        && perms.manageServices is bool
+        && perms.manageFruits is bool
+        && perms.manageUsers is bool
+        && perms.viewAnalytics is bool
+        && perms.accessDashboard is bool;
+    }
+
+    // Validation blueprint: RoleDefinition (owner-only)
+    function isValidRoleDefinition(data) {
+      return data.keys().hasAll(['id', 'nameAr', 'nameEn', 'description', 'permissions', 'createdBy', 'updatedBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'nameAr', 'nameEn', 'description', 'permissions', 'createdBy', 'updatedBy', 'createdAt', 'updatedAt'])
+        && data.id is string && data.id.size() >= 2 && data.id.size() <= 32 && data.id.matches('^[a-z][a-z0-9_]{1,31}$')
+        && !(data.id in ['owner', 'admin', 'manager', 'executor', 'customer', 'root', 'system'])
+        && data.nameAr is string && data.nameAr.size() >= 1 && data.nameAr.size() <= 50
+        && data.nameEn is string && data.nameEn.size() >= 1 && data.nameEn.size() <= 50
+        && data.description is string && data.description.size() <= 160
+        && isValidRolePermissions(data.permissions)
+        && data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 && data.createdBy.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.updatedBy is string && data.updatedBy == request.auth.uid
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation blueprint: Immutable RoleAuditLog
+    function isValidRoleAuditLog(data) {
+      return data.keys().hasAll([
+          'targetUid', 'targetName', 'targetEmail',
+          'previousRole', 'newRole', 'reason',
+          'changedByUid', 'changedByName', 'changedByEmail', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'targetUid', 'targetName', 'targetEmail',
+          'previousRole', 'newRole', 'reason',
+          'changedByUid', 'changedByName', 'changedByEmail', 'createdAt'
+        ])
+        && data.targetUid is string && data.targetUid.size() >= 1 && data.targetUid.size() <= 128 && data.targetUid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.targetName is string && data.targetName.size() >= 1 && data.targetName.size() <= 80
+        && data.targetEmail is string && data.targetEmail.size() <= 160
+        && data.previousRole is string && data.previousRole.size() >= 1 && data.previousRole.size() <= 40 && data.previousRole.matches('^[a-zA-Z0-9_\\-]+$')
+        && !(data.previousRole in ['owner', 'admin'])
+        && data.newRole is string && data.newRole.size() >= 1 && data.newRole.size() <= 40 && data.newRole.matches('^[a-zA-Z0-9_\\-]+$')
+        && !(data.newRole in ['owner', 'admin'])
+        && data.reason is string && data.reason.size() <= 200
+        && data.changedByUid is string && data.changedByUid == request.auth.uid
+        && data.changedByName is string && data.changedByName.size() >= 1 && data.changedByName.size() <= 80
+        && data.changedByEmail is string && data.changedByEmail.size() <= 160
+        && data.createdAt is timestamp;
+    }
+
+    // Validation blueprint: CategorySetting
+    function isValidCategorySetting(data) {
+      return data.keys().hasAll(['categoryId', 'titleAr', 'titleEn', 'descAr', 'descEn', 'visible', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly(['categoryId', 'titleAr', 'titleEn', 'descAr', 'descEn', 'visible', 'updatedBy', 'updatedAt'])
+        && data.categoryId is string && data.categoryId == 'services'
+        && data.titleAr is string && data.titleAr.size() >= 1 && data.titleAr.size() <= 80
+        && data.titleEn is string && data.titleEn.size() >= 1 && data.titleEn.size() <= 80
+        && data.descAr is string && data.descAr.size() <= 240
+        && data.descEn is string && data.descEn.size() <= 240
+        && data.visible is bool
+        && data.updatedBy is string && data.updatedBy == request.auth.uid
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation blueprint: CatalogOverride (services only + accepted/required fruit lists)
+    function isValidCatalogOverride(data) {
+      return data.keys().hasAll([
+          'itemId', 'category', 'titleAr', 'titleEn', 'shortAr', 'shortEn',
+          'detailsAr', 'detailsEn', 'deliveryAr', 'deliveryEn',
+          'requiresCredentials', 'visible', 'updatedBy', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'itemId', 'category', 'titleAr', 'titleEn', 'shortAr', 'shortEn',
+          'detailsAr', 'detailsEn', 'deliveryAr', 'deliveryEn',
+          'deliveryMethodAr', 'deliveryMethodEn', 'requiredFruitCount',
+          'requirementsAr', 'requirementsEn', 'raidTypes', 'raidFruitRules',
+          'requiresCredentials', 'acceptedFruitKeys', 'requiredFruitKeys',
+          'visible', 'updatedBy', 'updatedAt'
+        ])
+        && data.itemId is string && data.itemId.size() >= 1 && data.itemId.size() <= 64 && data.itemId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.category is string && data.category == 'services'
+        && data.titleAr is string && data.titleAr.size() >= 1 && data.titleAr.size() <= 100
+        && data.titleEn is string && data.titleEn.size() >= 1 && data.titleEn.size() <= 100
+        && data.shortAr is string && data.shortAr.size() <= 200
+        && data.shortEn is string && data.shortEn.size() <= 200
+        && data.detailsAr is string && data.detailsAr.size() <= 600
+        && data.detailsEn is string && data.detailsEn.size() <= 600
+        && data.deliveryAr is string && data.deliveryAr.size() <= 60
+        && data.deliveryEn is string && data.deliveryEn.size() <= 60
+        && (!('deliveryMethodAr' in data) || (data.deliveryMethodAr is string && data.deliveryMethodAr.size() <= 160))
+        && (!('deliveryMethodEn' in data) || (data.deliveryMethodEn is string && data.deliveryMethodEn.size() <= 160))
+        && (!('requiredFruitCount' in data) || (data.requiredFruitCount is number && data.requiredFruitCount >= 1 && data.requiredFruitCount <= 50))
+        && (!('requirementsAr' in data) || (data.requirementsAr is list && data.requirementsAr.size() <= 20))
+        && (!('requirementsEn' in data) || (data.requirementsEn is list && data.requirementsEn.size() <= 20))
+        && (!('raidTypes' in data) || (data.raidTypes is list && data.raidTypes.size() <= 40))
+        && (!('raidFruitRules' in data) || (data.raidFruitRules is list && data.raidFruitRules.size() <= 30))
+        && data.requiresCredentials is bool
+        && (!('acceptedFruitKeys' in data) || (data.acceptedFruitKeys is list && data.acceptedFruitKeys.size() <= 120))
+        && (!('requiredFruitKeys' in data) || (data.requiredFruitKeys is list && data.requiredFruitKeys.size() <= 60))
+        && data.visible is bool
+        && data.updatedBy is string && data.updatedBy == request.auth.uid
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation blueprint: FruitSetting (payment-only tradability toggle, no perm)
+    function isValidFruitSetting(data) {
+      return data.keys().hasAll(['fruitKey', 'name', 'type', 'tradable', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly(['fruitKey', 'name', 'type', 'tradable', 'updatedBy', 'updatedAt'])
+        && data.fruitKey is string && data.fruitKey.size() >= 1 && data.fruitKey.size() <= 100 && data.fruitKey.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.type is string && data.type in ['normal', 'mutated', 'skin']
+        && data.tradable is bool
+        && data.updatedBy is string && data.updatedBy == request.auth.uid
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation blueprint: UserProfile
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'robloxUsername', 'preferredLang', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'robloxUsername', 'preferredLang', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 && data.uid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.robloxUsername is string && data.robloxUsername.size() <= 40 && data.robloxUsername.matches('^[a-zA-Z0-9_]*$')
+        && data.preferredLang is string && data.preferredLang in ['ar', 'en']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation blueprint: Order
+    function isValidOrder(data) {
+      return data.keys().hasAll([
+          'userId', 'customerName', 'robloxUsername', 'contactHandle',
+          'itemId', 'itemTitleAr', 'itemTitleEn', 'category',
+          'offerItems', 'offerTotalUnits', 'counterOfferItems', 'counterOfferNote',
+          'assignedExecutorUid', 'hasCredentials', 'credentialsDeleted',
+          'consentAccepted', 'notes', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'customerName', 'robloxUsername', 'contactHandle',
+          'itemId', 'itemTitleAr', 'itemTitleEn', 'category',
+          'deliveryMethodAr', 'deliveryMethodEn',
+          'raidMode', 'raidType', 'raidCount', 'raidSchedule',
+          'offerItems', 'offerTotalUnits', 'counterOfferItems', 'counterOfferNote',
+          'assignedExecutorUid', 'hasCredentials', 'credentialsDeleted',
+          'consentAccepted', 'notes', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 && data.userId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 80
+        && data.robloxUsername is string && data.robloxUsername.size() >= 3 && data.robloxUsername.size() <= 32 && data.robloxUsername.matches('^[a-zA-Z0-9_]+$')
+        && data.contactHandle is string && data.contactHandle.size() >= 2 && data.contactHandle.size() <= 80
+        && data.itemId is string && data.itemId.size() >= 1 && data.itemId.size() <= 64 && data.itemId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.itemTitleAr is string && data.itemTitleAr.size() >= 1 && data.itemTitleAr.size() <= 100
+        && data.itemTitleEn is string && data.itemTitleEn.size() >= 1 && data.itemTitleEn.size() <= 100
+        && data.category is string && data.category == 'services'
+        && (!('deliveryMethodAr' in data) || (data.deliveryMethodAr is string && data.deliveryMethodAr.size() <= 160))
+        && (!('deliveryMethodEn' in data) || (data.deliveryMethodEn is string && data.deliveryMethodEn.size() <= 160))
+        && (!('raidMode' in data) || (data.raidMode is string && data.raidMode in ['play_with_us', 'on_behalf']))
+        && (!('raidType' in data) || (data.raidType is string && data.raidType.size() <= 80))
+        && (!('raidCount' in data) || (data.raidCount is number && data.raidCount >= 1 && data.raidCount <= 50))
+        && (!('raidSchedule' in data) || (data.raidSchedule is string && data.raidSchedule.size() <= 80))
+        && data.offerItems is list && data.offerItems.size() >= 1 && data.offerItems.size() <= 60
+        && data.offerTotalUnits is number && data.offerTotalUnits >= 1 && data.offerTotalUnits <= 500
+        && data.counterOfferItems is list && data.counterOfferItems.size() <= 60
+        && data.counterOfferNote is string && data.counterOfferNote.size() <= 300
+        && data.assignedExecutorUid is string && data.assignedExecutorUid.size() <= 128 && data.assignedExecutorUid.matches('^[a-zA-Z0-9_\\-]*$')
+        && data.hasCredentials is bool
+        && data.credentialsDeleted is bool
+        && data.consentAccepted is bool && data.consentAccepted == true
+        && data.notes is string && data.notes.size() <= 400
+        && data.status is string && data.status in ['pending', 'counter_offer', 'accepted', 'in_progress', 'completed', 'rejected', 'cancelled']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation blueprint: Server-Side Encrypted Roblox Credentials (AES-256-GCM-SERVER)
+    function isValidCredentials(data) {
+      return data.keys().hasAll(['orderId', 'userId', 'robloxUsername', 'algorithm', 'ciphertext', 'iv', 'authTag', 'createdAt'])
+        && data.keys().hasOnly(['orderId', 'userId', 'robloxUsername', 'algorithm', 'ciphertext', 'iv', 'authTag', 'createdAt'])
+        && data.orderId is string && data.orderId.size() >= 1 && data.orderId.size() <= 128 && data.orderId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 && data.userId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.robloxUsername is string && data.robloxUsername.size() >= 3 && data.robloxUsername.size() <= 32 && data.robloxUsername.matches('^[a-zA-Z0-9_]+$')
+        && data.algorithm == 'AES-256-GCM-SERVER'
+        && data.ciphertext is string && data.ciphertext.size() >= 8 && data.ciphertext.size() <= 2048
+        && data.iv is string && data.iv.size() >= 12 && data.iv.size() <= 64
+        && data.authTag is string && data.authTag.size() >= 16 && data.authTag.size() <= 64
+        && data.createdAt is timestamp;
+    }
+
+    // Validation blueprint: Immutable Credential Access Audit Log
+    function isValidCredentialAccessLog(data) {
+      return data.keys().hasAll([
+          'orderId', 'robloxUsername', 'viewerUid', 'viewerName',
+          'viewerEmail', 'viewerRole', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'orderId', 'robloxUsername', 'viewerUid', 'viewerName',
+          'viewerEmail', 'viewerRole', 'createdAt'
+        ])
+        && data.orderId is string && data.orderId.size() >= 1 && data.orderId.size() <= 128 && data.orderId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.robloxUsername is string && data.robloxUsername.size() >= 1 && data.robloxUsername.size() <= 32
+        && data.viewerUid is string && data.viewerUid == request.auth.uid
+        && data.viewerName is string && data.viewerName.size() >= 1 && data.viewerName.size() <= 80
+        && data.viewerEmail is string && data.viewerEmail.size() <= 160
+        && data.viewerRole is string && data.viewerRole.size() >= 1 && data.viewerRole.size() <= 40
+        && data.createdAt is timestamp;
+    }
+
+    // Validation blueprint: Order chat message
+    function isValidOrderMessage(data) {
+      return data.keys().hasAll(['senderUid', 'senderName', 'senderRole', 'text', 'createdAt'])
+        && data.keys().hasOnly(['senderUid', 'senderName', 'senderRole', 'text', 'createdAt'])
+        && data.senderUid is string && data.senderUid.size() >= 1 && data.senderUid.size() <= 128 && data.senderUid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 60
+        && data.senderRole is string && data.senderRole in ['customer', 'store']
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 500
+        && data.createdAt is timestamp;
+    }
+
+    // Validation blueprint: Review (zero PII)
+    function isValidReview(data) {
+      return data.keys().hasAll([
+          'userId', 'authorName', 'serviceTitle', 'orderId',
+          'rating', 'comment', 'verifiedPurchase', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'authorName', 'serviceTitle', 'orderId',
+          'rating', 'comment', 'verifiedPurchase', 'createdAt'
+        ])
+        && data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 && data.userId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60
+        && data.serviceTitle is string && data.serviceTitle.size() >= 1 && data.serviceTitle.size() <= 100
+        && data.orderId is string && data.orderId.size() <= 128 && data.orderId.matches('^[a-zA-Z0-9_\\-]*$')
+        && data.rating is number && data.rating >= 1 && data.rating <= 5
+        && data.comment is string && data.comment.size() >= 5 && data.comment.size() <= 500
+        && data.verifiedPurchase is bool
+        && data.createdAt is timestamp;
+    }
+
+    // Validation blueprint: SupportMessage
+    function isValidSupportMessage(data) {
+      return data.keys().hasAll(['userId', 'authorName', 'contactHandle', 'subject', 'message', 'status', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'authorName', 'contactHandle', 'subject', 'message', 'status', 'createdAt'])
+        && data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 && data.userId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80
+        && data.contactHandle is string && data.contactHandle.size() >= 2 && data.contactHandle.size() <= 80
+        && data.subject is string && data.subject.size() >= 2 && data.subject.size() <= 100
+        && data.message is string && data.message.size() >= 5 && data.message.size() <= 600
+        && data.status is string && data.status in ['open', 'resolved']
+        && data.createdAt is timestamp;
+    }
+
+    // Validation blueprint: ItemImage (owner-uploaded screenshots with optional bilingual alt text)
+    function isValidItemImage(data) {
+      return data.keys().hasAll(['itemId', 'dataUrl', 'uploadedBy', 'updatedAt'])
+        && data.keys().hasOnly(['itemId', 'dataUrl', 'altAr', 'altEn', 'uploadedBy', 'updatedAt'])
+        && data.itemId is string && data.itemId.size() >= 1 && data.itemId.size() <= 100 && data.itemId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.dataUrl is string && data.dataUrl.size() >= 30 && data.dataUrl.size() <= 750000
+        && data.dataUrl.matches('^data:image/(webp|png|jpeg);base64,[A-Za-z0-9+/=]+$')
+        && (!('altAr' in data) || (data.altAr is string && data.altAr.size() <= 160))
+        && (!('altEn' in data) || (data.altEn is string && data.altEn.size() <= 160))
+        && data.uploadedBy is string && data.uploadedBy == request.auth.uid
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation blueprint: Store public encryption key
+    function isValidStoreKeys(data) {
+      return data.keys().hasAll(['publicKeyJwk', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly(['publicKeyJwk', 'updatedBy', 'updatedAt'])
+        && data.publicKeyJwk is string && data.publicKeyJwk.size() >= 20 && data.publicKeyJwk.size() <= 4096
+        && data.updatedBy is string && data.updatedBy == request.auth.uid
+        && data.updatedAt is timestamp;
+    }
+
+    // RBAC Roles (strictly owner-only write, no self-change, no owner demotion/delete, atomic audit log required)
+    match /roles/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin() || canManageUsers());
+      allow list: if isAdmin() || canManageUsers() || canAssignExecutors();
+      allow create: if isAdmin()
+        && isValidId(userId)
+        && !isProtectedOwnerUid(userId)
+        && isValidRoleDoc(incoming())
+        && incoming().uid == userId
+        && isValidAssignableRole(incoming().role)
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/roleAuditLogs/$(incoming().lastAuditLogId))
+        && getAfter(/databases/$(database)/documents/roleAuditLogs/$(incoming().lastAuditLogId)).data.targetUid == userId
+        && getAfter(/databases/$(database)/documents/roleAuditLogs/$(incoming().lastAuditLogId)).data.newRole == incoming().role
+        && getAfter(/databases/$(database)/documents/roleAuditLogs/$(incoming().lastAuditLogId)).data.changedByUid == request.auth.uid;
+      allow update: if isAdmin()
+        && isValidId(userId)
+        && !(existing().role in ['owner', 'admin'])
+        && !isProtectedOwnerUid(userId)
+        && isValidRoleDoc(incoming())
+        && incoming().uid == existing().uid
+        && isValidAssignableRole(incoming().role)
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/roleAuditLogs/$(incoming().lastAuditLogId))
+        && getAfter(/databases/$(database)/documents/roleAuditLogs/$(incoming().lastAuditLogId)).data.targetUid == userId
+        && getAfter(/databases/$(database)/documents/roleAuditLogs/$(incoming().lastAuditLogId)).data.newRole == incoming().role
+        && getAfter(/databases/$(database)/documents/roleAuditLogs/$(incoming().lastAuditLogId)).data.changedByUid == request.auth.uid;
+      allow delete: if false;
+    }
+
+    // Custom Role Definitions (strictly owner-only write; built-ins immutable)
+    match /roleDefinitions/{roleId} {
+      allow get: if isValidId(roleId) && isSignedIn();
+      allow list: if isSignedIn();
+      allow create: if isAdmin()
+        && isValidId(roleId)
+        && !(roleId in ['owner', 'admin', 'manager', 'executor', 'customer', 'root', 'system'])
+        && isValidRoleDefinition(incoming())
+        && incoming().id == roleId
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(roleId)
+        && !(roleId in ['owner', 'admin', 'manager', 'executor', 'customer', 'root', 'system'])
+        && isValidRoleDefinition(incoming())
+        && incoming().id == existing().id
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin()
+        && isValidId(roleId)
+        && !(roleId in ['owner', 'admin', 'manager', 'executor', 'customer', 'root', 'system']);
+    }
+
+    // Immutable Role Change Audit Logs (owner read, owner append-only create, never editable/deletable)
+    match /roleAuditLogs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(logId)
+        && isValidRoleAuditLog(incoming())
+        && incoming().targetUid != request.auth.uid
+        && incoming().changedByUid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // Immutable Credential Access Audit Logs (owner read, authorized viewer append-only create)
+    match /credentialAccessLogs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isVerifiedUser()
+        && isValidId(logId)
+        && isValidCredentialAccessLog(incoming())
+        && incoming().createdAt == request.time
+        && (
+          isAdmin()
+          || (
+            canViewCredentials()
+            && exists(/databases/$(database)/documents/orders/$(incoming().orderId))
+            && get(/databases/$(database)/documents/orders/$(incoming().orderId)).data.assignedExecutorUid == request.auth.uid
+          )
+        );
+      allow update, delete: if false;
+    }
+
+    // Public executor encryption key
+    match /config/storeKeys {
+      allow get: if true;
+      allow list: if false;
+      allow create, update: if isAdmin()
+        && isValidStoreKeys(incoming())
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // Category settings
+    match /categorySettings/{categoryId} {
+      allow get: if isValidId(categoryId);
+      allow list: if true;
+      allow create, update: if canManageServices()
+        && isValidId(categoryId)
+        && isValidCategorySetting(incoming())
+        && incoming().categoryId == categoryId
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(categoryId);
+    }
+
+    // Catalog item overrides / custom items
+    match /catalogOverrides/{itemId} {
+      allow get: if isValidId(itemId);
+      allow list: if true;
+      allow create, update: if canManageServices()
+        && isValidId(itemId)
+        && isValidCatalogOverride(incoming())
+        && incoming().itemId == itemId
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(itemId);
+    }
+
+    // Fruit tradability settings
+    match /fruitSettings/{fruitKey} {
+      allow get: if isValidId(fruitKey);
+      allow list: if true;
+      allow create, update: if canManageFruits()
+        && isValidId(fruitKey)
+        && isValidFruitSetting(incoming())
+        && incoming().fruitKey == fruitKey
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(fruitKey);
+    }
+
+    // Admin/Manager/permitted custom-role uploaded custom item & fruit images
+    match /itemImages/{itemId} {
+      allow get: if isValidId(itemId);
+      allow list: if true;
+      allow create, update: if (canManageMedia() || canManageServices() || canManageFruits())
+        && isValidId(itemId)
+        && isValidItemImage(incoming())
+        && incoming().itemId == itemId
+        && incoming().updatedAt == request.time;
+      allow delete: if (canManageMedia() || canManageServices() || canManageFruits()) && isValidId(itemId);
+    }
+
+    // Private User Profiles
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin() || canManageUsers());
+      allow list: if isAdmin() || canManageUsers() || canAssignExecutors();
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().email == request.auth.token.email
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && (isOwner(userId) || isAdmin())
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['robloxUsername', 'preferredLang', 'displayName', 'updatedAt']);
+
+      allow delete: if false;
+    }
+
+    // Customer Orders ("طلباتي")
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId) && isSignedIn() && (
+        existing().userId == request.auth.uid
+        || existing().assignedExecutorUid == request.auth.uid
+        || isStaffOrdersViewer()
+      );
+      allow list: if isSignedIn() && (
+        existing().userId == request.auth.uid
+        || existing().assignedExecutorUid == request.auth.uid
+        || isStaffOrdersViewer()
+      );
+
+      allow create: if isVerifiedUser()
+        && isValidId(orderId)
+        && isValidOrder(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().counterOfferItems.size() == 0
+        && incoming().counterOfferNote == ''
+        && incoming().assignedExecutorUid == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(orderId)
+        && isValidOrder(incoming())
+        && incoming().userId == existing().userId
+        && incoming().itemId == existing().itemId
+        && incoming().category == existing().category
+        && incoming().offerItems == existing().offerItems
+        && incoming().offerTotalUnits == existing().offerTotalUnits
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'counterOfferItems', 'counterOfferNote',
+            'assignedExecutorUid', 'credentialsDeleted', 'updatedAt'
+          ])) ||
+          (canAssignExecutors() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'assignedExecutorUid', 'updatedAt'
+          ])) ||
+          (canChangeOrderStatus() && incoming().status != 'cancelled' && incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'counterOfferItems', 'counterOfferNote',
+            'credentialsDeleted', 'updatedAt'
+          ])) ||
+          (canCancelOrder() && incoming().status == 'cancelled' && incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'credentialsDeleted', 'updatedAt'
+          ])) ||
+          (existing().assignedExecutorUid == request.auth.uid
+            && existing().status in ['pending', 'counter_offer', 'accepted', 'in_progress']
+            && incoming().status == existing().status
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'credentialsDeleted', 'updatedAt'
+            ])) ||
+          (existing().userId == request.auth.uid
+            && (
+              (existing().status == 'counter_offer'
+                && incoming().status == 'accepted'
+                && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
+              (existing().status in ['pending', 'counter_offer']
+                && incoming().status == 'cancelled'
+                && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'credentialsDeleted', 'updatedAt']))
+            ))
+        );
+
+      allow delete: if false;
+
+      match /credentials/{credId} {
+        // Strictly Owner OR assigned executor WITH explicit viewCredentials permission, and NEVER after completed/cancelled/rejected
+        allow get: if isVerifiedUser()
+          && credId == 'roblox'
+          && isValidId(orderId)
+          && get(/databases/$(database)/documents/orders/$(orderId)).data.status in ['pending', 'counter_offer', 'accepted', 'in_progress']
+          && (
+            isAdmin()
+            || (
+              canViewCredentials()
+              && get(/databases/$(database)/documents/orders/$(orderId)).data.assignedExecutorUid == request.auth.uid
+            )
+          );
+        allow list: if false;
+
+        allow create: if isVerifiedUser()
+          && credId == 'roblox'
+          && isValidId(orderId)
+          && isValidCredentials(incoming())
+          && incoming().orderId == orderId
+          && incoming().userId == request.auth.uid
+          && incoming().createdAt == request.time
+          && get(/databases/$(database)/documents/orders/$(orderId)).data.userId == request.auth.uid
+          && get(/databases/$(database)/documents/orders/$(orderId)).data.category == 'services';
+
+        allow update: if false;
+
+        allow delete: if isVerifiedUser()
+          && credId == 'roblox'
+          && isValidId(orderId)
+          && (
+            isAdmin()
+            || canChangeOrderStatus()
+            || canCancelOrder()
+            || get(/databases/$(database)/documents/orders/$(orderId)).data.assignedExecutorUid == request.auth.uid
+            || get(/databases/$(database)/documents/orders/$(orderId)).data.userId == request.auth.uid
+          );
+      }
+
+      match /messages/{messageId} {
+        allow get: if isVerifiedUser()
+          && isValidId(orderId)
+          && isValidId(messageId)
+          && (
+            isAdmin()
+            || canChatCustomers()
+            || get(/databases/$(database)/documents/orders/$(orderId)).data.userId == request.auth.uid
+            || get(/databases/$(database)/documents/orders/$(orderId)).data.assignedExecutorUid == request.auth.uid
+          );
+
+        allow list: if isVerifiedUser()
+          && (
+            isAdmin()
+            || canChatCustomers()
+            || get(/databases/$(database)/documents/orders/$(orderId)).data.userId == request.auth.uid
+            || get(/databases/$(database)/documents/orders/$(orderId)).data.assignedExecutorUid == request.auth.uid
+          );
+
+        allow create: if isVerifiedUser()
+          && isValidId(orderId)
+          && isValidId(messageId)
+          && isValidOrderMessage(incoming())
+          && incoming().senderUid == request.auth.uid
+          && incoming().createdAt == request.time
+          && (
+            (canChatCustomers() && incoming().senderRole == 'store')
+            || (get(/databases/$(database)/documents/orders/$(orderId)).data.assignedExecutorUid == request.auth.uid && incoming().senderRole == 'store')
+            || (get(/databases/$(database)/documents/orders/$(orderId)).data.userId == request.auth.uid && incoming().senderRole == 'customer')
+          );
+
+        allow update, delete: if false;
+      }
+    }
+
+    // Real Customer Reviews Only
+    match /reviews/{reviewId} {
+      allow get: if isValidId(reviewId);
+      allow list: if true;
+
+      allow create: if isVerifiedUser()
+        && isValidId(reviewId)
+        && isValidReview(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time
+        && (
+          incoming().verifiedPurchase == false
+          || (
+            incoming().orderId.size() > 0
+            && exists(/databases/$(database)/documents/orders/$(incoming().orderId))
+            && get(/databases/$(database)/documents/orders/$(incoming().orderId)).data.userId == request.auth.uid
+          )
+        );
+
+      allow update: if false;
+      allow delete: if isValidId(reviewId) && (isAdmin() || (isVerifiedUser() && existing().userId == request.auth.uid));
+    }
+
+    // Support Inquiries
+    match /supportMessages/{messageId} {
+      allow get: if isValidId(messageId) && isSignedIn() && (existing().userId == request.auth.uid || canChatCustomers());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || canChatCustomers());
+
+      allow create: if isVerifiedUser()
+        && isValidId(messageId)
+        && isValidSupportMessage(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().status == 'open'
+        && incoming().createdAt == request.time;
+
+      allow update: if canChatCustomers()
+        && isValidId(messageId)
+        && isValidSupportMessage(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+
+      allow delete: if false;
+    }
+  }
+}

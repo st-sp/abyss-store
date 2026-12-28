@@ -1,0 +1,6 @@
+{
+  "name": "Abyss Store | متجر الأعماق",
+  "description": "متجر Abyss Store (متجر الأعماق) لخدمات Blox Fruits: تطوير Dark Blade V3، Race V4، تجميع الموارد، تلفيل أساليب القتال والمستوى، الفواكه البيرم والسكنات. تصميم سريع وآمن يدعم العربية والإنجليزية.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

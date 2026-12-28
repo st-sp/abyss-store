@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Abyss Store | متجر الأعماق — خدمات Blox Fruits</title>
+    <meta
+      name="description"
+      content="متجر الأعماق (Abyss Store) لخدمات Blox Fruits فقط: Dark Blade V3، Race V4، تجميع الموارد، تلفيل أساليب القتال والمستوى، مقابل الفواكه القابلة للتبادل."
+    />
+    <meta name="theme-color" content="#0A1F5C" />
+    <link rel="icon" type="image/png" href="/abyss-anchor-icon.png" />
+    <link rel="apple-touch-icon" href="/abyss-anchor-icon.png" />
+
+    <!-- OpenGraph / Social Share -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Abyss Store | متجر الأعماق" />
+    <meta property="og:title" content="Abyss Store | متجر الأعماق — قوتك تبدأ من الأعماق" />
+    <meta
+      property="og:description"
+      content="خدمات Blox Fruits فقط: Dark Blade V3، Race V4، تجميع الموارد، تلفيل أساليب القتال والمستوى — الدفع بالفواكه القابلة للتبادل."
+    />
+    <meta
+      property="og:url"
+      content="https://ais-pre-sbverohwd5nzfn7dypbs66-241116676402.europe-west2.run.app/"
+    />
+    <meta
+      property="og:image"
+      content="https://ais-pre-sbverohwd5nzfn7dypbs66-241116676402.europe-west2.run.app/abyss-og-image.png"
+    />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Abyss Store | متجر الأعماق" />
+
+    <!-- Twitter / X Cards -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Abyss Store | متجر الأعماق — قوتك تبدأ من الأعماق" />
+    <meta
+      name="twitter:description"
+      content="خدمات Blox Fruits فقط: Dark Blade V3، Race V4، تجميع الموارد، تلفيل أساليب القتال والمستوى — الدفع بالفواكه القابلة للتبادل."
+    />
+    <meta
+      name="twitter:image"
+      content="https://ais-pre-sbverohwd5nzfn7dypbs66-241116676402.europe-west2.run.app/abyss-og-image.png"
+    />
+
+    <!-- Google Fonts: Tajawal (Arabic) & Poppins (English) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Tajawal:wght@400;500;700;800&display=swap"
+      rel="stylesheet"
+    />
+
+    <!-- Structured Data -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "OnlineStore",
+        "name": "Abyss Store | متجر الأعماق",
+        "url": "https://ais-pre-sbverohwd5nzfn7dypbs66-241116676402.europe-west2.run.app/",
+        "logo": "https://ais-pre-sbverohwd5nzfn7dypbs66-241116676402.europe-west2.run.app/abyss-anchor-icon.png",
+        "image": "https://ais-pre-sbverohwd5nzfn7dypbs66-241116676402.europe-west2.run.app/abyss-og-image.png",
+        "description": "Independent services-only storefront for Blox Fruits paid with tradable fruits."
+      }
+    </script>
+
+    <!-- Prevent flash of wrong theme/direction before React mounts -->
+    <script>
+      (function () {
+        try {
+          var lang = localStorage.getItem('abyss_lang') || 'ar';
+          document.documentElement.lang = lang;
+          document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+          var theme = localStorage.getItem('abyss_theme');
+          if (theme === 'dark' || (!theme && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+            document.documentElement.classList.add('dark');
+          } else {
+            document.documentElement.classList.remove('dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
