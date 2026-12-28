@@ -1,0 +1,7 @@
+name = "abyss-store"
+compatibility_date = "2025-12-01"
+pages_build_output_dir = "dist"
+
+# Secrets (set in Cloudflare Pages Dashboard -> Settings -> Variables and Secrets,
+# or via: npx wrangler pages secret put CREDENTIALS_ENCRYPTION_KEY):
+# - CREDENTIALS_ENCRYPTION_KEY
