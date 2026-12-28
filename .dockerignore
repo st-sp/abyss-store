@@ -1,0 +1,35 @@
+# Dependencies & build output (rebuilt inside container)
+node_modules
+dist
+server.js
+
+# Secrets & environment files (never copy into image)
+.env
+.env.*
+*.pem
+*.key
+
+# VCS, IDE & tooling metadata
+.git
+.gitignore
+.github
+.aistudio
+.vscode
+.idea
+.DS_Store
+Thumbs.db
+bun.lock
+*.log
+npm-debug.log*
+coverage
+.cache
+tmp
+
+# Local docs & non-runtime files
+README.md
+security_spec.md
+firebase-blueprint.json
+firestore.rules
+eslint.config.js
+Dockerfile
+.dockerignore
