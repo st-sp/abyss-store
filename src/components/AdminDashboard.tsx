@@ -15,6 +15,7 @@ import {
   ImageOff,
   Images,
   KeyRound,
+  Mail,
   Package,
   Plus,
   RefreshCw,
@@ -60,6 +61,7 @@ import {
 } from '../lib/credentialsApi';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { isSafeImageDataUrl, processUploadedImage } from '../lib/imageUpload';
+import { isValidSupportEmail } from './SupportEmailBlock';
 import {
   getRoleDisplayName,
   isOwnerRole,
@@ -155,6 +157,8 @@ interface AdminDashboardProps {
   onRefreshAuditLogs: () => Promise<void>;
   onRefreshCredentialLogs?: () => Promise<void>;
   onRefreshOrders: () => Promise<void>;
+  supportEmail: string;
+  onSaveSupportEmail: (email: string) => Promise<void>;
 }
 
 export type DashTab = 'stats' | 'media' | 'orders' | 'services' | 'fruits' | 'users';
@@ -190,6 +194,8 @@ export function AdminDashboard({
   onRefreshAuditLogs,
   onRefreshCredentialLogs,
   onRefreshOrders,
+  supportEmail,
+  onSaveSupportEmail,
 }: AdminDashboardProps) {
   const isSuperAdmin = isOwnerRole(role);
   const perms = useMemo(
@@ -238,10 +244,44 @@ export function AdminDashboard({
   }, [initialTab, role, customRoles]);
   const [toast, setToast] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [supportEmailDraft, setSupportEmailDraft] = useState(supportEmail);
+  const [supportEmailSaving, setSupportEmailSaving] = useState(false);
+  const [supportEmailError, setSupportEmailError] = useState('');
+
+  useEffect(() => {
+    setSupportEmailDraft(supportEmail);
+  }, [supportEmail]);
 
   const showToast = (msg: string) => {
     setToast(msg);
     setTimeout(() => setToast(''), 3200);
+  };
+
+  const handleSupportEmailSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSupportEmailError('');
+    const next = supportEmailDraft.trim();
+    if (!isValidSupportEmail(next)) {
+      setSupportEmailError(
+        lang === 'ar'
+          ? 'يرجى إدخال بريد إلكتروني صحيح.'
+          : 'Please enter a valid email address.'
+      );
+      return;
+    }
+    setSupportEmailSaving(true);
+    try {
+      await onSaveSupportEmail(next);
+      showToast(lang === 'ar' ? 'تم حفظ بريد الدعم بنجاح.' : 'Support email saved.');
+    } catch {
+      setSupportEmailError(
+        lang === 'ar'
+          ? 'تعذّر حفظ بريد الدعم. تحقق من الصلاحيات وحاول مجدداً.'
+          : 'Unable to save support email. Please try again.'
+      );
+    } finally {
+      setSupportEmailSaving(false);
+    }
   };
 
   // --- Services section heading state ---
@@ -862,6 +902,55 @@ export function AdminDashboard({
               })}
             </div>
           </div>
+
+          {isSuperAdmin && (
+            <form
+              onSubmit={handleSupportEmailSubmit}
+              className="space-y-3 rounded-2xl border border-[#0A1F5C]/12 bg-white/86 p-5 backdrop-blur-md dark:border-white/12 dark:bg-white/[0.06]"
+            >
+              <div className="flex items-center gap-2">
+                <Mail className="h-4 w-4 text-[#0A1F5C] dark:text-sky-300" />
+                <h2 className="text-base font-bold">
+                  {lang === 'ar' ? 'بريد الدعم (للمالك فقط)' : 'Support Email (Owner Only)'}
+                </h2>
+              </div>
+              <p className="text-xs text-slate-600 dark:text-slate-300">
+                {lang === 'ar'
+                  ? 'يظهر هذا البريد في التذييل ونافذة الدعم ولا يغيّر بريد تسجيل دخول المالك أو الصلاحيات.'
+                  : 'Shown in the footer and support drawer. Does not change the owner login or permissions email.'}
+              </p>
+              <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+                <input
+                  type="email"
+                  required
+                  maxLength={160}
+                  dir="ltr"
+                  value={supportEmailDraft}
+                  onChange={(e) => setSupportEmailDraft(e.target.value)}
+                  placeholder="abssystore@gmail.com"
+                  className="h-10 flex-1 rounded-xl border border-slate-200 bg-white px-3.5 text-sm outline-none focus:border-[#0A1F5C] dark:border-white/15 dark:bg-black/40 dark:focus:border-white"
+                />
+                <button
+                  type="submit"
+                  disabled={supportEmailSaving}
+                  className="inline-flex h-10 shrink-0 items-center justify-center rounded-xl bg-[#0A1F5C] px-5 text-xs font-bold text-white transition-colors hover:bg-[#13328A] disabled:opacity-60 dark:bg-white dark:text-[#0A1F5C]"
+                >
+                  {supportEmailSaving
+                    ? lang === 'ar'
+                      ? 'جارٍ الحفظ...'
+                      : 'Saving...'
+                    : lang === 'ar'
+                      ? 'حفظ البريد'
+                      : 'Save Email'}
+                </button>
+              </div>
+              {supportEmailError && (
+                <p role="alert" className="text-xs font-medium text-red-600 dark:text-red-400">
+                  {supportEmailError}
+                </p>
+              )}
+            </form>
+          )}
         </div>
       )}
 

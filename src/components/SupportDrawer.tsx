@@ -1,21 +1,29 @@
 import React, { useState } from 'react';
 import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
-import { Check, Copy, LogIn, MessageCircle, X } from 'lucide-react';
+import { LogIn, MessageCircle, X } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import { COPY, type Lang } from '../data/translations';
-import { ADMIN_EMAIL, db, handleFirestoreError, OperationType } from '../lib/firebase';
+import { db, handleFirestoreError, OperationType } from '../lib/firebase';
+import { SupportEmailBlock } from './SupportEmailBlock';
 
 interface SupportDrawerProps {
   open: boolean;
   lang: Lang;
   user: User | null;
+  supportEmail: string;
   onClose: () => void;
   onSignIn: () => Promise<void>;
 }
 
-export function SupportDrawer({ open, lang, user, onClose, onSignIn }: SupportDrawerProps) {
+export function SupportDrawer({
+  open,
+  lang,
+  user,
+  supportEmail,
+  onClose,
+  onSignIn,
+}: SupportDrawerProps) {
   const t = COPY[lang];
-  const [copied, setCopied] = useState(false);
   const [subject, setSubject] = useState('');
   const [contactHandle, setContactHandle] = useState('');
   const [message, setMessage] = useState('');
@@ -24,16 +32,6 @@ export function SupportDrawer({ open, lang, user, onClose, onSignIn }: SupportDr
   const [error, setError] = useState('');
 
   if (!open) return null;
-
-  const handleCopy = async () => {
-    try {
-      await navigator.clipboard.writeText(ADMIN_EMAIL);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      setCopied(false);
-    }
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -112,19 +110,7 @@ export function SupportDrawer({ open, lang, user, onClose, onSignIn }: SupportDr
         </div>
 
         <div className="max-h-[75vh] space-y-4 overflow-y-auto p-5">
-          <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-white/10 dark:bg-white/5">
-            <span className="truncate text-xs font-medium" dir="ltr">
-              {ADMIN_EMAIL}
-            </span>
-            <button
-              type="button"
-              onClick={handleCopy}
-              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-[#0A1F5C] px-3 text-xs font-semibold text-white transition-colors hover:bg-[#13328A] dark:bg-white dark:text-[#0A1F5C]"
-            >
-              {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-              <span>{copied ? t.copied : t.copyContact}</span>
-            </button>
-          </div>
+          <SupportEmailBlock email={supportEmail} lang={lang} variant="drawer" />
 
           {sent ? (
             <div className="rounded-2xl border border-[#0A1F5C]/15 bg-[#F2F6FC] p-4 text-center text-sm font-medium dark:border-white/15 dark:bg-white/5">

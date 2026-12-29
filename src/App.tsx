@@ -65,6 +65,12 @@ import { ServicesPage } from './components/ServicesPage';
 import { ItemDetailView } from './components/ItemDetailView';
 import { OrderModal } from './components/OrderModal';
 import { SupportDrawer } from './components/SupportDrawer';
+import {
+  DEFAULT_SUPPORT_EMAIL,
+  isValidSupportEmail,
+  normalizeSupportEmail,
+  SupportEmailBlock,
+} from './components/SupportEmailBlock';
 import { AuthModal, type AuthModalMode } from './components/AuthModal';
 import { SearchOverlay } from './components/SearchOverlay';
 import { ReviewsSection, type ReviewRecord } from './components/ReviewsSection';
@@ -185,6 +191,7 @@ export default function App() {
   const [uploadedImages, setUploadedImages] = useState<Record<string, string>>({});
   const [imageAltMap, setImageAltMap] = useState<Record<string, ImageAltMeta>>({});
   const [executorPublicKeyJwk, setExecutorPublicKeyJwk] = useState<string | null>(null);
+  const [supportEmail, setSupportEmail] = useState<string>(DEFAULT_SUPPORT_EMAIL);
 
   // Auth & RBAC state
   const [authReady, setAuthReady] = useState(false);
@@ -294,9 +301,10 @@ export default function App() {
   // Load public store config & assets
   const loadStoreConfig = useCallback(async () => {
     try {
-      const [imgSnap, keySnap, catSnap, ovSnap, fruitSnap] = await Promise.all([
+      const [imgSnap, keySnap, settingsSnap, catSnap, ovSnap, fruitSnap] = await Promise.all([
         getDocs(query(collection(db, 'itemImages'), limit(250))),
         getDoc(doc(db, 'config', 'storeKeys')),
+        getDoc(doc(db, 'config', 'storeSettings')).catch(() => null),
         getDoc(doc(db, 'categorySettings', 'services')),
         getDocs(query(collection(db, 'catalogOverrides'), limit(100))),
         getDocs(query(collection(db, 'fruitSettings'), limit(300))),
@@ -321,6 +329,10 @@ export default function App() {
       if (keySnap.exists()) {
         const pk = keySnap.data().publicKeyJwk;
         if (typeof pk === 'string' && pk.length > 20) setExecutorPublicKeyJwk(pk);
+      }
+
+      if (settingsSnap && settingsSnap.exists()) {
+        setSupportEmail(normalizeSupportEmail(settingsSnap.data().supportEmail));
       }
 
       if (catSnap.exists()) {
@@ -895,6 +907,26 @@ export default function App() {
       setServiceCategory(normalized);
     } catch (err) {
       handleFirestoreError(err, OperationType.WRITE, 'categorySettings/services');
+    }
+  };
+
+  const handleSaveSupportEmail = async (nextEmail: string) => {
+    if (!user || !isAdmin) {
+      throw new Error('Unauthorized');
+    }
+    const trimmed = nextEmail.trim();
+    if (!isValidSupportEmail(trimmed)) {
+      throw new Error('Invalid email');
+    }
+    try {
+      await setDoc(doc(db, 'config', 'storeSettings'), {
+        supportEmail: trimmed,
+        updatedBy: user.uid,
+        updatedAt: serverTimestamp(),
+      });
+      setSupportEmail(trimmed);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, 'config/storeSettings');
     }
   };
 
@@ -1487,6 +1519,7 @@ export default function App() {
                     if (user) await loadAllRelevantOrders(user, userRole);
                   }}
                   onBrowse={goToServicesSection}
+                  onOpenSupport={() => setSupportOpen(true)}
                 />
               )}
 
@@ -1526,6 +1559,8 @@ export default function App() {
                   onRefreshOrders={async () => {
                     await loadAllRelevantOrders(user, userRole);
                   }}
+                  supportEmail={supportEmail}
+                  onSaveSupportEmail={handleSaveSupportEmail}
                 />
               )}
 
@@ -1610,7 +1645,8 @@ export default function App() {
               </div>
             </div>
 
-            <div className="border-t border-slate-200 pt-5 text-xs leading-relaxed text-slate-600 dark:border-white/10 dark:text-slate-400">
+            <div className="space-y-4 border-t border-slate-200 pt-5 text-xs leading-relaxed text-slate-600 dark:border-white/10 dark:text-slate-400">
+              <SupportEmailBlock email={supportEmail} lang={lang} variant="footer" />
               <p className="text-slate-500 dark:text-slate-500">{t.copyright}</p>
             </div>
           </div>
@@ -1685,6 +1721,7 @@ export default function App() {
           open={supportOpen}
           lang={lang}
           user={user}
+          supportEmail={supportEmail}
           onClose={() => setSupportOpen(false)}
           onSignIn={handleSignIn}
         />

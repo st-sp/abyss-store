@@ -441,6 +441,18 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    // Validation blueprint: Public store settings (owner-editable support email)
+    function isValidStoreSettings(data) {
+      return data.keys().hasAll(['supportEmail', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly(['supportEmail', 'updatedBy', 'updatedAt'])
+        && data.supportEmail is string
+        && data.supportEmail.size() >= 5
+        && data.supportEmail.size() <= 160
+        && data.supportEmail.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$')
+        && data.updatedBy is string && data.updatedBy == request.auth.uid
+        && data.updatedAt is timestamp;
+    }
+
     // RBAC Roles (strictly owner-only write, no self-change, no owner demotion/delete, atomic audit log required)
     match /roles/{userId} {
       allow get: if isValidId(userId) && (isOwner(userId) || isAdmin() || canManageUsers());
@@ -534,6 +546,16 @@ service cloud.firestore {
       allow list: if false;
       allow create, update: if isAdmin()
         && isValidStoreKeys(incoming())
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // Public store settings (support email; editable by owner only)
+    match /config/storeSettings {
+      allow get: if true;
+      allow list: if false;
+      allow create, update: if isAdmin()
+        && isValidStoreSettings(incoming())
         && incoming().updatedAt == request.time;
       allow delete: if false;
     }

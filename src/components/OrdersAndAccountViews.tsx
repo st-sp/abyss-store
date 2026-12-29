@@ -19,6 +19,7 @@ import {
   Loader2,
   LogIn,
   LogOut,
+  MessageCircle,
   MessageSquare,
   Moon,
   Package,
@@ -112,6 +113,7 @@ interface OrdersViewProps {
   onSignIn: () => Promise<void>;
   onRefresh: () => Promise<void>;
   onBrowse: () => void;
+  onOpenSupport?: () => void;
 }
 
 function statusMeta(status: OrderStatus, lang: Lang) {
@@ -320,6 +322,7 @@ export function OrdersView({
   onSignIn,
   onRefresh,
   onBrowse,
+  onOpenSupport,
 }: OrdersViewProps) {
   const t = COPY[lang];
   const [scope, setScope] = useState<'mine' | 'store'>('mine');
@@ -544,6 +547,17 @@ export function OrdersView({
                 {lang === 'ar' ? `المتجر (${storeOrders.length})` : `Store (${storeOrders.length})`}
               </button>
             </div>
+          )}
+
+          {onOpenSupport && (
+            <button
+              type="button"
+              onClick={onOpenSupport}
+              className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-white/25 bg-white/15 px-3 text-xs font-semibold text-white backdrop-blur-sm transition-colors hover:bg-white/25"
+            >
+              <MessageCircle className="h-3.5 w-3.5" />
+              <span>{lang === 'ar' ? 'الدعم' : 'Support'}</span>
+            </button>
           )}
 
           <button
